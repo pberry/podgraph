@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:podcast="https://podcastindex.org/namespace/1.0">
+  <channel>
+    <title>Tagged Show</title>
+    <link>https://example.com/tagged</link>
+    <podcast:person role="host" href="https://example.com/jane">Jane Host</podcast:person>
+    <item>
+      <title>Episode 2: Managing Up</title>
+      <guid>tagged-2</guid>
+      <pubDate>Tue, 03 Nov 2026 10:00:00 GMT</pubDate>
+      <description><![CDATA[<p>Will Larson joins to talk about his new book.</p>]]></description>
+      <enclosure url="https://example.com/tagged/2.mp3" type="audio/mpeg" length="1"/>
+      <podcast:person role="guest">Will Larson</podcast:person>
+    </item>
+    <item>
+      <title>Episode 1: Hello</title>
+      <guid>tagged-1</guid>
+      <pubDate>Tue, 27 Oct 2026 10:00:00 GMT</pubDate>
+      <description>Just Jane this week.</description>
+    </item>
+  </channel>
+</rss>

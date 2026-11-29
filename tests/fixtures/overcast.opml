@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<opml version="1.0">
+  <head><title>Overcast Podcast Subscriptions</title></head>
+  <body>
+    <outline text="feeds">
+      <outline type="rss" text="Tagged Show" title="Tagged Show" xmlUrl="https://example.com/tagged.xml" htmlUrl="https://example.com/tagged">
+        <outline type="podcast-episode" text="Episode 2" url="https://example.com/tagged/2" />
+      </outline>
+      <outline type="rss" text="Untagged Show" title="Untagged Show" xmlUrl="https://example.com/untagged.xml" />
+      <outline type="rss" text="Untagged Show (dupe)" xmlUrl="https://example.com/untagged.xml" />
+    </outline>
+  </body>
+</opml>

@@ -1,6 +1,48 @@
 # podgraph
 Wherein we (hope to someday) map the connections between podcasts.
 
+## Running it (milestone 1)
+
+Milestone 1 imports your subscriptions, downloads episodes, and finds the hosts and guests of each episode. It uses the feed's own `<podcast:person>` tags when they exist, and asks Claude to read the title and show notes when they don't.
+
+1. Export your subscriptions from Overcast as an OPML file and save it as `data/overcast.opml`.
+2. Set your Anthropic API key: `export ANTHROPIC_API_KEY=...`
+3. Run the steps:
+
+```sh
+docker compose build
+docker compose run --rm podgraph import /data/overcast.opml
+docker compose run --rm podgraph fetch
+docker compose run --rm podgraph extract --dry-run   # how much would be sent to the AI
+docker compose run --rm podgraph extract             # newest 25 episodes per show; --all for everything
+```
+
+4. Ask questions:
+
+```sh
+docker compose run --rm podgraph shows
+docker compose run --rm podgraph guests "The Talk Show"
+docker compose run --rm podgraph person "Will Larson"
+docker compose run --rm podgraph connectors          # people on more than one of your shows
+```
+
+Everything is stored in `data/podgraph.db` (SQLite). Running `fetch` and `extract` again only handles new episodes.
+
+Settings (environment variables): `PODGRAPH_MODEL` (default `claude-sonnet-5-5`), `PODGRAPH_EFFORT` (default `low`).
+
+Without Docker: `pip install -e .`, then run `podgraph <command>`. Tests: `pip install -e '.[test]' && pytest`.
+
+Notes:
+* On Linux, the container runs as a non-root user, so the `data` folder must be writable by it.
+* Show notes longer than 6,000 characters are cut short before being sent to the AI. The end of long show notes is usually sponsor reads and links.
+
+## Roadmap
+
+1. **Milestone 1 (done):** import, fetch, find people. `person` already lists every episode a person is on, across your own shows.
+2. **Milestone 2:** merge duplicate people (with a review list), then search beyond your subscriptions and rank suggested shows.
+3. **Milestone 3:** an interactive map of shows and people.
+4. **Person tracking:** follow someone like Will Larson across *all* podcasts, not only yours. Search a podcast directory (such as Podcast Index) for their name, add the matching shows with `subscribed = 0`, and flag a "tour": a burst of guest spots close together in time.
+
 ## The Idea
 You listen to podcasts. Podcasts have hosts and guests. Both hosts and guests appear on other podcasts you may not know about. Wouldn't it be great to a) visualize a graph of podcasts starting with one you know and love and b) be able to find other podcasts based on the connections of hosts and guests?
 
