@@ -1,0 +1,114 @@
+"""Command-line entry point: `podgraph <command>`."""
+
+import argparse
+import os
+import sys
+from pathlib import Path
+
+from . import db, pipeline, reports
+
+DEFAULT_DB = os.environ.get("PODGRAPH_DB", "data/podgraph.db")
+
+
+def cmd_import(conn, args):
+    n = pipeline.import_opml(conn, Path(args.opml).read_bytes())
+    print(f"Imported {n} shows.")
+
+
+def cmd_fetch(conn, args):
+    pipeline.fetch_all(conn)
+
+
+def cmd_extract(conn, args):
+    per_show = None if args.all else args.per_show
+    count, tokens = pipeline.estimate(conn, per_show)
+    print(f"{count} episodes to process (roughly {tokens:,} input tokens; a rough guess).")
+    if args.dry_run or count == 0:
+        return
+    from .extract import Extractor
+
+    extractor = Extractor(model=args.model) if args.model else Extractor()
+    done = pipeline.extract_all(conn, extractor, per_show=per_show, batch_size=args.batch_size)
+    print(
+        f"Processed {done} episodes. Tokens used: {extractor.input_tokens:,} in, "
+        f"{extractor.output_tokens:,} out."
+    )
+
+
+def cmd_shows(conn, args):
+    for r in reports.shows(conn):
+        note = f"  [fetch error: {r['fetch_error']}]" if r["fetch_error"] else ""
+        print(f"{r['id']:>4}  {r['title']}  ({r['episodes']} episodes, {r['processed']} processed, {r['people']} people){note}")
+
+
+def cmd_guests(conn, args):
+    show = reports.find_show(conn, args.show)
+    if not show:
+        sys.exit(f"No show matching {args.show!r}.")
+    rows = reports.guests(conn, show["id"], args.min_confidence)
+    print(f"Guests on {show['title']}:")
+    for r in rows:
+        print(f"* {r['name']} ({r['appearances']})")
+    if not rows:
+        print("  (none found yet; have you run `extract`?)")
+
+
+def cmd_person(conn, args):
+    rows = reports.person_episodes(conn, args.name)
+    if not rows:
+        sys.exit(f"No episodes found for {args.name!r}.")
+    for r in rows:
+        print(f"{r['published'] or '????-??-??'}  {r['show']} — {r['title']}  [{r['role']}, {r['source']}, {r['confidence']}]")
+
+
+def cmd_connectors(conn, args):
+    for r in reports.connectors(conn, args.limit):
+        print(f"* {r['name']}: {r['shows']} shows, {r['episodes']} episodes — {r['show_titles']}")
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(prog="podgraph", description="Map podcasts through their hosts and guests.")
+    p.add_argument("--db", default=DEFAULT_DB, help=f"database file (default {DEFAULT_DB})")
+    sub = p.add_subparsers(dest="command", required=True)
+
+    s = sub.add_parser("import", help="import subscriptions from an OPML file (Overcast: export OPML)")
+    s.add_argument("opml")
+    s.set_defaults(func=cmd_import)
+
+    s = sub.add_parser("fetch", help="download episodes for every subscribed show")
+    s.set_defaults(func=cmd_fetch)
+
+    s = sub.add_parser("extract", help="use AI to find hosts and guests in show notes")
+    s.add_argument("--per-show", type=int, default=25, help="newest N unprocessed episodes per show (default 25)")
+    s.add_argument("--all", action="store_true", help="process every unprocessed episode")
+    s.add_argument("--batch-size", type=int, default=20, help="episodes per AI request (default 20)")
+    s.add_argument("--model", help="Claude model id (default: PODGRAPH_MODEL or claude-opus-5-5)")
+    s.add_argument("--dry-run", action="store_true", help="only show how much would be sent")
+    s.set_defaults(func=cmd_extract)
+
+    s = sub.add_parser("shows", help="list your shows")
+    s.set_defaults(func=cmd_shows)
+
+    s = sub.add_parser("guests", help="list guests on a show")
+    s.add_argument("show", help="part of the show's title")
+    s.add_argument("--min-confidence", choices=["high", "medium", "low"], default="medium")
+    s.set_defaults(func=cmd_guests)
+
+    s = sub.add_parser("person", help="list every episode a person is on")
+    s.add_argument("name")
+    s.set_defaults(func=cmd_person)
+
+    s = sub.add_parser("connectors", help="people who appear on more than one of your shows")
+    s.add_argument("--limit", type=int, default=25)
+    s.set_defaults(func=cmd_connectors)
+
+    args = p.parse_args(argv)
+    conn = db.connect(args.db)
+    try:
+        args.func(conn, args)
+    finally:
+        conn.close()
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,11 @@
+# Usage: docker compose run --rm podgraph <command>
+# Put your Overcast OPML export in ./data so the container can read it as /data/overcast.opml.
+services:
+  podgraph:
+    build: .
+    volumes:
+      - ./data:/data
+    environment:
+      - ANTHROPIC_API_KEY
+      - PODGRAPH_MODEL
+      - PODGRAPH_EFFORT
