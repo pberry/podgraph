@@ -6,7 +6,7 @@ Wherein we (hope to someday) map the connections between podcasts.
 Milestone 1 imports your subscriptions, downloads episodes, and finds the hosts and guests of each episode. It uses the feed's own `<podcast:person>` tags when they exist, and asks Claude to read the title and show notes when they don't.
 
 1. Export your subscriptions from Overcast as an OPML file and save it as `data/overcast.opml`.
-2. Set your Anthropic API key: `export ANTHROPIC_API_KEY=...`
+2. Put your Anthropic API key in `.env`: run `cp .env.example .env`, then fill in `ANTHROPIC_API_KEY`. `.env` is ignored by git, so your keys stay out of the repo.
 3. Run the steps:
 
 ```sh
@@ -43,9 +43,9 @@ docker compose run --rm podgraph merge "Michael Lopp" "Rands"   # merge a pair t
 * A merge moves every appearance of the merged name, on every show, so check the show list before merging a lone first name like "John".
 * The merged name is kept as an alias. `person "Ben Evans"` still works, and a later `extract` that finds "Ben Evans" adds to Benedict Evans.
 
-Settings (environment variables): `PODGRAPH_MODEL` (default `claude-sonnet-5-5`), `PODGRAPH_EFFORT` (default `low`).
+Settings go in `.env` too (see `.env.example`): `PODGRAPH_MODEL` (default `claude-sonnet-5-5`) and `PODGRAPH_EFFORT` (default `low`). A variable exported in your shell takes priority over `.env`.
 
-Without Docker: `pip install -e .`, then run `podgraph <command>`. Tests: `pip install -e '.[test]' && pytest`.
+Without Docker: `pip install -e .`, then run `podgraph <command>` from the repo folder, which is where it looks for `.env`. Tests: `pip install -e '.[test]' && pytest`.
 
 Notes:
 * On Linux, the container runs as a non-root user, so the `data` folder must be writable by it.

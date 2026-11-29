@@ -5,9 +5,11 @@ import os
 import sys
 from pathlib import Path
 
+from dotenv import load_dotenv
+
 from . import db, people, pipeline, reports
 
-DEFAULT_DB = os.environ.get("PODGRAPH_DB", "data/podgraph.db")
+DEFAULT_DB = "data/podgraph.db"
 
 
 def cmd_import(conn, args):
@@ -27,7 +29,7 @@ def cmd_extract(conn, args):
         return
     from .extract import Extractor
 
-    extractor = Extractor(model=args.model) if args.model else Extractor()
+    extractor = Extractor(model=args.model)
     done = pipeline.extract_all(conn, extractor, per_show=per_show, batch_size=args.batch_size)
     print(
         f"Processed {done} episodes. Tokens used: {extractor.input_tokens:,} in, "
@@ -92,9 +94,13 @@ def cmd_merge(conn, args):
     print(f"Merged {args.merge!r} into {args.keep!r}.")
 
 
-def main(argv=None):
+def main(argv=None, env_file: str | Path = ".env"):
+    # Settings and API keys from .env in the current folder. Variables already set in the shell win.
+    load_dotenv(env_file, override=False)
+    default_db = os.environ.get("PODGRAPH_DB") or DEFAULT_DB
+
     p = argparse.ArgumentParser(prog="podgraph", description="Map podcasts through their hosts and guests.")
-    p.add_argument("--db", default=DEFAULT_DB, help=f"database file (default {DEFAULT_DB})")
+    p.add_argument("--db", default=default_db, help=f"database file (default {default_db})")
     sub = p.add_subparsers(dest="command", required=True)
 
     s = sub.add_parser("import", help="import subscriptions from an OPML file (Overcast: export OPML)")

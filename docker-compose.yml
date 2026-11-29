@@ -1,11 +1,17 @@
 # Usage: docker compose run --rm podgraph <command>
 # Put your Overcast OPML export in ./data so the container can read it as /data/overcast.opml.
+# Put your API keys in .env (copy .env.example). Variables exported in your shell take priority.
 services:
   podgraph:
     build: .
     volumes:
       - ./data:/data
+    env_file:
+      - path: .env
+        required: false
     environment:
       - ANTHROPIC_API_KEY
+      - PODCASTINDEX_API_KEY
+      - PODCASTINDEX_API_SECRET
       - PODGRAPH_MODEL
       - PODGRAPH_EFFORT
