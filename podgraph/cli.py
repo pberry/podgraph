@@ -94,6 +94,45 @@ def cmd_merge(conn, args):
     print(f"Merged {args.merge!r} into {args.keep!r}.")
 
 
+def cmd_discover(conn, args):
+    from . import discover
+    from .podcastindex import PodcastIndex, PodcastIndexError
+
+    todo = discover.people_to_search(conn, args.limit, refresh=args.refresh)
+    if not todo:
+        print("Nobody left to search. Run `extract` to find more people, or use --refresh to search again.")
+        return
+    print(f"{len(todo)} people to search on Podcast Index, the ones on the most of your shows first:")
+    if args.dry_run:
+        for r in todo:
+            print(f"* {r['name']} ({r['shows']} shows, {r['episodes']} episodes)")
+        return
+    try:
+        client = PodcastIndex()
+    except PodcastIndexError as e:
+        sys.exit(str(e))
+    new = discover.discover(conn, client, todo, max_results=args.max_results)
+    print(f"Found {new} new shows. See them ranked with `podgraph suggest`.")
+
+
+def cmd_suggest(conn, args):
+    from . import discover
+
+    rows = discover.suggestions(conn, limit=args.limit, min_people=args.min_people)
+    if not rows:
+        print("No suggestions yet. Run `podgraph discover` first.")
+        return
+    for i, s in enumerate(rows, 1):
+        n = len(s.people)
+        when = f"latest episode {s.latest}" if s.latest else f"newest match {s.latest_match or 'unknown'}"
+        print(f"\n{i}. {s.title}  ({n} of your people, {when})")
+        print(f"   {s.feed_urls[0]}" + (f"  (+{len(s.feed_urls) - 1} more feeds)" if len(s.feed_urls) > 1 else ""))
+        for name, p in sorted(s.people.items(), key=lambda kv: (-kv[1]["strength"], -kv[1]["episodes"])):
+            eps = f", {p['episodes']} episode{'s' if p['episodes'] != 1 else ''}" if p["episodes"] else ""
+            print(f"   - {name}: {p['evidence']}{eps}")
+    print("\nA name can belong to more than one person. Shows found through several of your people are the safest bets.")
+
+
 def main(argv=None, env_file: str | Path = ".env"):
     # Settings and API keys from .env in the current folder. Variables already set in the shell win.
     load_dotenv(env_file, override=False)
@@ -142,6 +181,18 @@ def main(argv=None, env_file: str | Path = ".env"):
     s.add_argument("keep", help="the name to keep")
     s.add_argument("merge", help="the name to merge into it")
     s.set_defaults(func=cmd_merge)
+
+    s = sub.add_parser("discover", help="search Podcast Index for other shows your people are on")
+    s.add_argument("--limit", type=int, default=20, help="how many people to search (default 20)")
+    s.add_argument("--max-results", type=int, default=100, help="episodes to fetch per person (default 100)")
+    s.add_argument("--refresh", action="store_true", help="search people again even if already searched")
+    s.add_argument("--dry-run", action="store_true", help="only list who would be searched")
+    s.set_defaults(func=cmd_discover)
+
+    s = sub.add_parser("suggest", help="rank shows found by `discover`")
+    s.add_argument("--limit", type=int, default=20)
+    s.add_argument("--min-people", type=int, default=1, help="only shows with at least this many of your people")
+    s.set_defaults(func=cmd_suggest)
 
     args = p.parse_args(argv)
     conn = db.connect(args.db)

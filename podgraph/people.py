@@ -221,6 +221,13 @@ def merge_people(conn: sqlite3.Connection, keep_id: int, merge_id: int) -> None:
         if other != keep_id:
             mark_not_same(conn, keep_id, other, commit=False)
     conn.execute("DELETE FROM not_same_people WHERE ? IN (person_a, person_b)", (merge_id,))
+    conn.execute(
+        "INSERT OR IGNORE INTO show_hosts (show_id, person_id, source) SELECT show_id, ?, source FROM show_hosts WHERE person_id = ?",
+        (keep_id, merge_id),
+    )
+    conn.execute("DELETE FROM show_hosts WHERE person_id = ?", (merge_id,))
+    # Keep the kept person's own search history; drop the merged one's (a new name may find more).
+    conn.execute("DELETE FROM person_searches WHERE person_id = ?", (merge_id,))
     conn.execute("DELETE FROM people WHERE id = ?", (merge_id,))
     conn.execute(
         "INSERT OR REPLACE INTO person_aliases (normalized_name, person_id) VALUES (?, ?)",
