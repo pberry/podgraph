@@ -53,6 +53,20 @@ CREATE TABLE IF NOT EXISTS appearances (
     PRIMARY KEY (episode_id, person_id, role)
 );
 
+-- Other spellings of a person, kept after a merge so later extracts find the same row.
+CREATE TABLE IF NOT EXISTS person_aliases (
+    normalized_name TEXT PRIMARY KEY,
+    person_id       INTEGER NOT NULL REFERENCES people(id)
+);
+
+-- Pairs someone has said are different people, so they aren't suggested again.
+CREATE TABLE IF NOT EXISTS not_same_people (
+    person_a INTEGER NOT NULL REFERENCES people(id),
+    person_b INTEGER NOT NULL REFERENCES people(id),
+    PRIMARY KEY (person_a, person_b),
+    CHECK (person_a < person_b)
+);
+
 CREATE INDEX IF NOT EXISTS idx_appearances_person ON appearances(person_id);
 CREATE INDEX IF NOT EXISTS idx_episodes_show ON episodes(show_id);
 """
@@ -71,7 +85,7 @@ def normalize_name(name: str) -> str:
     """Rough key for matching the same person across sources.
 
     Lowercase, strip accents, punctuation and extra spaces, drop a leading '@'.
-    Full duplicate merging (nicknames, handles vs. names) is milestone 2.
+    Nicknames and other variants are handled by merging (see people.py).
     """
     text = unicodedata.normalize("NFKD", name)
     text = "".join(c for c in text if not unicodedata.combining(c))
@@ -91,10 +105,24 @@ def upsert_show(conn, feed_url: str, title: str | None = None, subscribed: bool 
     return conn.execute("SELECT id FROM shows WHERE feed_url = ?", (feed_url,)).fetchone()["id"]
 
 
+def find_person_id(conn, name: str) -> int | None:
+    """The person with this name, or with this name as a merged alias."""
+    key = normalize_name(name)
+    row = conn.execute("SELECT id FROM people WHERE normalized_name = ?", (key,)).fetchone()
+    if row:
+        return row["id"]
+    row = conn.execute("SELECT person_id FROM person_aliases WHERE normalized_name = ?", (key,)).fetchone()
+    return row["person_id"] if row else None
+
+
 def upsert_person(conn, name: str, href: str | None = None) -> int | None:
     key = normalize_name(name)
     if not key:
         return None
+    alias = conn.execute("SELECT person_id FROM person_aliases WHERE normalized_name = ?", (key,)).fetchone()
+    if alias:
+        conn.execute("UPDATE people SET href = COALESCE(href, ?) WHERE id = ?", (href, alias["person_id"]))
+        return alias["person_id"]
     conn.execute(
         """INSERT INTO people (name, normalized_name, href) VALUES (?, ?, ?)
            ON CONFLICT(normalized_name) DO UPDATE SET href = COALESCE(people.href, excluded.href)""",
