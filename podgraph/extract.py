@@ -13,7 +13,7 @@ from typing import Literal
 import anthropic
 from pydantic import BaseModel, ValidationError
 
-DEFAULT_MODEL = os.environ.get("PODGRAPH_MODEL", "claude-opus-5-5")
+DEFAULT_MODEL = os.environ.get("PODGRAPH_MODEL", "claude-sonnet-5-5")
 DEFAULT_EFFORT = os.environ.get("PODGRAPH_EFFORT", "low")
 # Show notes past this length are mostly sponsor reads and link lists.
 MAX_DESCRIPTION_CHARS = 6000

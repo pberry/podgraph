@@ -28,7 +28,7 @@ docker compose run --rm podgraph connectors          # people on more than one o
 
 Everything is stored in `data/podgraph.db` (SQLite). Running `fetch` and `extract` again only handles new episodes.
 
-Settings (environment variables): `PODGRAPH_MODEL` (default `claude-opus-5-5`), `PODGRAPH_EFFORT` (default `low`).
+Settings (environment variables): `PODGRAPH_MODEL` (default `claude-sonnet-5-5`), `PODGRAPH_EFFORT` (default `low`).
 
 Without Docker: `pip install -e .`, then run `podgraph <command>`. Tests: `pip install -e '.[test]' && pytest`.
 

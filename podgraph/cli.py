@@ -82,7 +82,7 @@ def main(argv=None):
     s.add_argument("--per-show", type=int, default=25, help="newest N unprocessed episodes per show (default 25)")
     s.add_argument("--all", action="store_true", help="process every unprocessed episode")
     s.add_argument("--batch-size", type=int, default=20, help="episodes per AI request (default 20)")
-    s.add_argument("--model", help="Claude model id (default: PODGRAPH_MODEL or claude-opus-5-5)")
+    s.add_argument("--model", help="Claude model id (default: PODGRAPH_MODEL or claude-sonnet-5-5)")
     s.add_argument("--dry-run", action="store_true", help="only show how much would be sent")
     s.set_defaults(func=cmd_extract)
 
