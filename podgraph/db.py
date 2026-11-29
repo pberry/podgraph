@@ -20,7 +20,9 @@ CREATE TABLE IF NOT EXISTS shows (
     etag          TEXT,
     last_modified TEXT,
     fetched_at    TEXT,
-    fetch_error   TEXT
+    fetch_error   TEXT,
+    discovered_via TEXT,                -- NULL for shows you imported; 'podcastindex' for suggestions
+    latest_episode TEXT                 -- newest episode date, as reported by a podcast directory
 );
 
 CREATE TABLE IF NOT EXISTS episodes (
@@ -67,6 +69,23 @@ CREATE TABLE IF NOT EXISTS not_same_people (
     CHECK (person_a < person_b)
 );
 
+-- People known to host a show as a whole (from a directory's feed author), not tied to one episode.
+CREATE TABLE IF NOT EXISTS show_hosts (
+    show_id   INTEGER NOT NULL REFERENCES shows(id),
+    person_id INTEGER NOT NULL REFERENCES people(id),
+    source    TEXT NOT NULL,
+    PRIMARY KEY (show_id, person_id)
+);
+
+-- When each person was last searched for in a podcast directory, so searches aren't repeated.
+CREATE TABLE IF NOT EXISTS person_searches (
+    person_id   INTEGER NOT NULL REFERENCES people(id),
+    source      TEXT NOT NULL,
+    searched_at TEXT NOT NULL,
+    results     INTEGER NOT NULL,
+    PRIMARY KEY (person_id, source)
+);
+
 CREATE INDEX IF NOT EXISTS idx_appearances_person ON appearances(person_id);
 CREATE INDEX IF NOT EXISTS idx_episodes_show ON episodes(show_id);
 """
@@ -77,8 +96,21 @@ def connect(path: str | Path) -> sqlite3.Connection:
     conn = sqlite3.connect(path)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
+    _migrate(conn)
     conn.executescript(SCHEMA)
     return conn
+
+
+# Columns added after a table first shipped. CREATE TABLE IF NOT EXISTS won't add them to an old database.
+ADDED_COLUMNS = [("shows", "discovered_via", "TEXT"), ("shows", "latest_episode", "TEXT")]
+
+
+def _migrate(conn: sqlite3.Connection) -> None:
+    for table, column, kind in ADDED_COLUMNS:
+        existing = {r["name"] for r in conn.execute(f"PRAGMA table_info({table})")}
+        if existing and column not in existing:
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {kind}")
+    conn.commit()
 
 
 def normalize_name(name: str) -> str:

@@ -65,7 +65,7 @@ def connectors(conn: sqlite3.Connection, limit: int = 25) -> list[sqlite3.Row]:
            FROM appearances a
            JOIN people p ON p.id = a.person_id
            JOIN episodes e ON e.id = a.episode_id JOIN shows s ON s.id = e.show_id
-           WHERE a.confidence IN ('high', 'medium')
+           WHERE a.confidence IN ('high', 'medium') AND s.subscribed = 1
            GROUP BY p.id HAVING shows > 1
            ORDER BY shows DESC, episodes DESC LIMIT ?""",
         (limit,),
