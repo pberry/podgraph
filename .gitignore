@@ -70,3 +70,7 @@ fastlane/test_output
 data/
 __pycache__/
 *.egg-info/
+
+# Local secrets (see .env.example)
+.env
+.venv/

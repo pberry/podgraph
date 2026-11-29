@@ -13,8 +13,8 @@ from typing import Literal
 import anthropic
 from pydantic import BaseModel, ValidationError
 
-DEFAULT_MODEL = os.environ.get("PODGRAPH_MODEL", "claude-sonnet-5-5")
-DEFAULT_EFFORT = os.environ.get("PODGRAPH_EFFORT", "low")
+DEFAULT_MODEL = "claude-sonnet-5-5"
+DEFAULT_EFFORT = "low"
 # Show notes past this length are mostly sponsor reads and link lists.
 MAX_DESCRIPTION_CHARS = 6000
 
@@ -111,10 +111,11 @@ def build_prompt(show_title: str, known_hosts: list[str], episodes: list[Episode
 
 
 class Extractor:
-    def __init__(self, client: anthropic.Anthropic | None = None, model: str = DEFAULT_MODEL, effort: str = DEFAULT_EFFORT):
+    def __init__(self, client: anthropic.Anthropic | None = None, model: str | None = None, effort: str | None = None):
         self.client = client or anthropic.Anthropic()
-        self.model = model
-        self.effort = effort
+        # Read settings here, not at import, so values loaded from .env count. An empty value means unset.
+        self.model = model or os.environ.get("PODGRAPH_MODEL") or DEFAULT_MODEL
+        self.effort = effort or os.environ.get("PODGRAPH_EFFORT") or DEFAULT_EFFORT
         self.input_tokens = 0
         self.output_tokens = 0
 
