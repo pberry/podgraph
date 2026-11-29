@@ -2,7 +2,7 @@
 
 import sqlite3
 
-from .db import normalize_name
+from .db import find_person_id
 
 
 def find_show(conn: sqlite3.Connection, query: str) -> sqlite3.Row | None:
@@ -51,9 +51,9 @@ def person_episodes(conn: sqlite3.Connection, name: str) -> list[sqlite3.Row]:
            FROM appearances a
            JOIN people p ON p.id = a.person_id
            JOIN episodes e ON e.id = a.episode_id JOIN shows s ON s.id = e.show_id
-           WHERE p.normalized_name = ?
+           WHERE p.id = ?
            ORDER BY e.published DESC""",
-        (normalize_name(name),),
+        (find_person_id(conn, name),),
     ).fetchall()
 
 

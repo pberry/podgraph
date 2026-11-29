@@ -28,6 +28,21 @@ docker compose run --rm podgraph connectors          # people on more than one o
 
 Everything is stored in `data/podgraph.db` (SQLite). Running `fetch` and `extract` again only handles new episodes.
 
+### Merging duplicate people (milestone 2)
+
+Show notes name the same person in different ways: "Ben Evans" and "Benedict Evans", "Dr. Cat Hicks", or just "Brian" on a show Brian McCullough hosts. `dupes` suggests likely pairs and asks about each one:
+
+```sh
+docker compose run --rm podgraph dupes --list    # see the suggestions without changing anything
+docker compose run --rm podgraph dupes           # y = merge, r = merge the other way, n = not the same, s = skip, q = quit
+docker compose run --rm podgraph merge "Michael Lopp" "Rands"   # merge a pair the suggestions can't find
+```
+
+* Suggestions come from simple rules: the same surname with a matching first name ("Jess" and "Jessica", "Dave" and "David"), the same name apart from a title, suffix or middle initial, or a lone first name or surname on a show the two share. No AI is used.
+* Answers are saved as you go. A pair you call "not the same" isn't suggested again.
+* A merge moves every appearance of the merged name, on every show, so check the show list before merging a lone first name like "John".
+* The merged name is kept as an alias. `person "Ben Evans"` still works, and a later `extract` that finds "Ben Evans" adds to Benedict Evans.
+
 Settings (environment variables): `PODGRAPH_MODEL` (default `claude-sonnet-5-5`), `PODGRAPH_EFFORT` (default `low`).
 
 Without Docker: `pip install -e .`, then run `podgraph <command>`. Tests: `pip install -e '.[test]' && pytest`.
@@ -39,7 +54,7 @@ Notes:
 ## Roadmap
 
 1. **Milestone 1 (done):** import, fetch, find people. `person` already lists every episode a person is on, across your own shows.
-2. **Milestone 2:** merge duplicate people (with a review list), then search beyond your subscriptions and rank suggested shows.
+2. **Milestone 2:** merge duplicate people with a review list (done, [#2](https://github.com/pberry/podgraph/issues/2)), then search beyond your subscriptions and rank suggested shows ([#3](https://github.com/pberry/podgraph/issues/3)).
 3. **Milestone 3:** an interactive map of shows and people.
 4. **Person tracking:** follow someone like Will Larson across *all* podcasts, not only yours. Search a podcast directory (such as Podcast Index) for their name, add the matching shows with `subscribed = 0`, and flag a "tour": a burst of guest spots close together in time.
 

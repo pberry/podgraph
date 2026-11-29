@@ -5,7 +5,7 @@ import os
 import sys
 from pathlib import Path
 
-from . import db, pipeline, reports
+from . import db, people, pipeline, reports
 
 DEFAULT_DB = os.environ.get("PODGRAPH_DB", "data/podgraph.db")
 
@@ -66,6 +66,32 @@ def cmd_connectors(conn, args):
         print(f"* {r['name']}: {r['shows']} shows, {r['episodes']} episodes — {r['show_titles']}")
 
 
+def cmd_dupes(conn, args):
+    candidates = people.find_candidates(conn)
+    if not candidates:
+        print("No likely duplicates found.")
+        return
+    if args.list:
+        for c in candidates:
+            print(f"* {c.keep.name} <- {c.merge.name}  ({c.reason})")
+        print(f"{len(candidates)} suggested pairs.")
+        return
+    print(f"{len(candidates)} suggested pairs. Answers are saved as you go; [q] stops and keeps them.")
+    counts = people.review(conn, candidates)
+    print(f"\nMerged {counts['merged']}, not the same {counts['not_same']}, skipped {counts['skipped']}.")
+
+
+def cmd_merge(conn, args):
+    keep, merge = db.find_person_id(conn, args.keep), db.find_person_id(conn, args.merge)
+    for name, pid in ((args.keep, keep), (args.merge, merge)):
+        if pid is None:
+            sys.exit(f"No person named {name!r}.")
+    if keep == merge:
+        sys.exit(f"{args.keep!r} and {args.merge!r} are already the same person.")
+    people.merge_people(conn, keep, merge)
+    print(f"Merged {args.merge!r} into {args.keep!r}.")
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(prog="podgraph", description="Map podcasts through their hosts and guests.")
     p.add_argument("--db", default=DEFAULT_DB, help=f"database file (default {DEFAULT_DB})")
@@ -101,6 +127,15 @@ def main(argv=None):
     s = sub.add_parser("connectors", help="people who appear on more than one of your shows")
     s.add_argument("--limit", type=int, default=25)
     s.set_defaults(func=cmd_connectors)
+
+    s = sub.add_parser("dupes", help="review people who look like duplicates, and merge them")
+    s.add_argument("--list", action="store_true", help="only list the suggested pairs")
+    s.set_defaults(func=cmd_dupes)
+
+    s = sub.add_parser("merge", help="merge one person into another by name")
+    s.add_argument("keep", help="the name to keep")
+    s.add_argument("merge", help="the name to merge into it")
+    s.set_defaults(func=cmd_merge)
 
     args = p.parse_args(argv)
     conn = db.connect(args.db)
