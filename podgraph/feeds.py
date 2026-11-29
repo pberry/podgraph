@@ -11,7 +11,7 @@ from defusedxml import ElementTree as ET
 
 # The Podcasting 2.0 namespace, which defines <podcast:person>.
 PODCAST_NS = "https://podcastindex.org/namespace/1.0"
-USER_AGENT = "podgraph/0.1 (personal podcast graph)"
+USER_AGENT = "podgraph/0.2 (personal podcast graph)"
 
 
 @dataclass

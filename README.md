@@ -43,6 +43,28 @@ docker compose run --rm podgraph merge "Michael Lopp" "Rands"   # merge a pair t
 * A merge moves every appearance of the merged name, on every show, so check the show list before merging a lone first name like "John".
 * The merged name is kept as an alias. `person "Ben Evans"` still works, and a later `extract` that finds "Ben Evans" adds to Benedict Evans.
 
+### Finding new shows through your people (milestone 2)
+
+`discover` takes the people on your shows and looks them up in [Podcast Index](https://podcastindex.org), a free, open podcast directory. `suggest` then ranks the shows it found. You need a free API key and secret from [api.podcastindex.org](https://api.podcastindex.org) in `.env` (see `.env.example`).
+
+```sh
+docker compose run --rm podgraph discover --dry-run    # who would be searched: the people on the most of your shows
+docker compose run --rm podgraph discover              # search 20 people (--limit to change)
+docker compose run --rm podgraph suggest               # ranked suggestions, with why
+docker compose run --rm podgraph suggest --min-people 2
+```
+
+Each person gets two searches. An episode search finds guest spots, and a show search finds shows they host. Running `discover` again searches the next 20 people, and `--refresh` repeats people already searched.
+
+Suggestions are ranked by how many of your people appear on a show, then by how strong the match is (host, then named in an episode title, then only in the show notes), then by episode count. Each suggestion lists who matched and how.
+
+Things to know:
+* **A name isn't a person.** There's more than one John Siracusa podcasting. A show found through one name match is a weak suggestion, and shows found through several of your people are the safest bets.
+* **The episode search is loose.** A search for "Jason Snell" mostly returns other Jasons, so a result is kept only if the full name appears in the feed author, episode title or show notes. That throws away some real appearances, and for some people nothing is left. The show search still finds the shows they host.
+* **Podcast Index returns at most 100 episodes per person.** For prolific hosts, their own shows can fill all 100.
+* Suggested shows are stored with `subscribed = 0`. `fetch` and `extract` never touch them, and `connectors` still counts only your shows. `person` now lists appearances on suggested shows too.
+* No AI is used, so `discover` and `suggest` cost nothing beyond your Podcast Index quota.
+
 Settings go in `.env` too (see `.env.example`): `PODGRAPH_MODEL` (default `claude-sonnet-5-5`) and `PODGRAPH_EFFORT` (default `low`). A variable exported in your shell takes priority over `.env`.
 
 Without Docker: `pip install -e .`, then run `podgraph <command>` from the repo folder, which is where it looks for `.env`. Tests: `pip install -e '.[test]' && pytest`.
@@ -54,7 +76,7 @@ Notes:
 ## Roadmap
 
 1. **Milestone 1 (done):** import, fetch, find people. `person` already lists every episode a person is on, across your own shows.
-2. **Milestone 2:** merge duplicate people with a review list (done, [#2](https://github.com/pberry/podgraph/issues/2)), then search beyond your subscriptions and rank suggested shows ([#3](https://github.com/pberry/podgraph/issues/3)).
+2. **Milestone 2 (done):** merge duplicate people with a review list ([#2](https://github.com/pberry/podgraph/issues/2)), then search beyond your subscriptions and rank suggested shows ([#3](https://github.com/pberry/podgraph/issues/3)).
 3. **Milestone 3:** an interactive map of shows and people.
 4. **Person tracking:** follow someone like Will Larson across *all* podcasts, not only yours. Search a podcast directory (such as Podcast Index) for their name, add the matching shows with `subscribed = 0`, and flag a "tour": a burst of guest spots close together in time.
 
